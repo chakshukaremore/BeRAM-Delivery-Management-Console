@@ -1,6 +1,6 @@
-
 const Order = require("../models/Order");
 const Store = require("../models/Store");
+const { assignNearestRider } = require("../services/assignmentService");
 
 // Create a new order (Admin only)
 const createOrder = async (req, res) => {
@@ -153,9 +153,54 @@ const getOrderById = async (req, res) => {
     });
   }
 };
+// Accept an order and automatically assign the nearest rider
+const acceptOrder = async (req, res) => {
+  try {
+    const order = await Order.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        status: "placed",
+      },
+      {
+        $set: {
+          status: "accepted",
+          acceptedAt: new Date(),
+        },
+      },
+      { returnDocument: "after" }
+    );
 
+    if (!order) {
+      return res.status(400).json({
+        message: "Order not found or cannot be accepted",
+      });
+    }
+
+    const assignment = await assignNearestRider(order._id);
+
+    if (!assignment) {
+      return res.status(409).json({
+        message: "Order accepted, but no available rider could be assigned",
+        order,
+      });
+    }
+
+    return res.status(200).json({
+      message: "Order accepted and rider assigned successfully",
+      order: assignment.order,
+      rider: assignment.rider,
+    });
+  } catch (error) {
+    console.error("Accept order error:", error.message);
+
+    return res.status(500).json({
+      message: "Server error while accepting order",
+    });
+  }
+};
 module.exports = {
   createOrder,
   getAllOrders,
   getOrderById,
+  acceptOrder,
 };

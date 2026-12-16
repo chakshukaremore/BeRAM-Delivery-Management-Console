@@ -6,6 +6,7 @@ const {
   createOrder,
   getAllOrders,
   getOrderById,
+  acceptOrder,
 } = require("../controllers/orderController");
 
 const { protect, authorize } = require("../middleware/authMiddleware");
@@ -18,6 +19,9 @@ router.post("/", createOrder);
 
 // Get all orders
 router.get("/", getAllOrders);
+
+// Accept an order and assign a rider
+router.patch("/:id/accept", acceptOrder);
 
 // Get one order by ID
 router.get("/:id", getOrderById);
