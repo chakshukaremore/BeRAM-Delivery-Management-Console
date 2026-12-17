@@ -198,9 +198,44 @@ const acceptOrder = async (req, res) => {
     });
   }
 };
+
+// Cancel an order (only placed or accepted orders)
+const cancelOrder = async (req, res) => {
+  try {
+    const order = await Order.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        status: { $in: ["placed", "accepted"] },
+      },
+      {
+        $set: { status: "cancelled" },
+      },
+      { returnDocument: "after" }
+    );
+
+    if (!order) {
+      return res.status(400).json({
+        message: "Order not found or cannot be cancelled at this stage",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Order cancelled successfully",
+      order,
+    });
+  } catch (error) {
+    console.error("Cancel order error:", error.message);
+
+    return res.status(500).json({
+      message: "Server error while cancelling order",
+    });
+  }
+};
+
 module.exports = {
   createOrder,
   getAllOrders,
   getOrderById,
   acceptOrder,
+  cancelOrder,
 };

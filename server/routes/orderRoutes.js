@@ -7,6 +7,7 @@ const {
   getAllOrders,
   getOrderById,
   acceptOrder,
+  cancelOrder,
 } = require("../controllers/orderController");
 
 const { protect, authorize } = require("../middleware/authMiddleware");
@@ -22,6 +23,9 @@ router.get("/", getAllOrders);
 
 // Accept an order and assign a rider
 router.patch("/:id/accept", acceptOrder);
+
+// Cancel an order
+router.patch("/:id/cancel", cancelOrder);
 
 // Get one order by ID
 router.get("/:id", getOrderById);
