@@ -7,6 +7,7 @@ const cors = require("cors");
 const mongoose = require("mongoose");
 const authRoutes = require("./routes/authRoutes");
 const orderRoutes = require("./routes/orderRoutes");
+const startAutoCancelJob = require("./jobs/autoCancelOrders");
 
 require("dotenv").config();
 
@@ -27,10 +28,14 @@ app.get("/", (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
+
 mongoose
   .connect(process.env.MONGODB_URI)
   .then(() => {
     console.log("MongoDB connected successfully!");
+
+    // Start automatic order cancellation
+    startAutoCancelJob();
 
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
