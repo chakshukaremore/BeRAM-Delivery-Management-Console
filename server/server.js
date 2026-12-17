@@ -1,4 +1,3 @@
-
 const dns = require("dns");
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
@@ -8,6 +7,7 @@ const mongoose = require("mongoose");
 const authRoutes = require("./routes/authRoutes");
 const orderRoutes = require("./routes/orderRoutes");
 const startAutoCancelJob = require("./jobs/autoCancelOrders");
+const startRiderSimulation = require("./jobs/riderSimulation");
 
 require("dotenv").config();
 
@@ -36,7 +36,9 @@ mongoose
 
     // Start automatic order cancellation
     startAutoCancelJob();
-
+    // Start server-side rider movement
+    startRiderSimulation();
+    
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });
