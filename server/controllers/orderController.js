@@ -1,3 +1,4 @@
+const { notifyCancelled } = require("../services/notificationService");
 const Order = require("../models/Order");
 const Store = require("../models/Store");
 const { assignNearestRider } = require("../services/assignmentService");
@@ -160,6 +161,7 @@ const acceptOrder = async (req, res) => {
       {
         _id: req.params.id,
         status: "placed",
+        createdAt: { $gt: new Date(Date.now() - 2 * 60 * 1000) },
       },
       {
         $set: {
@@ -218,6 +220,8 @@ const cancelOrder = async (req, res) => {
         message: "Order not found or cannot be cancelled at this stage",
       });
     }
+
+    notifyCancelled(order._id, "manual");
 
     return res.status(200).json({
       message: "Order cancelled successfully",

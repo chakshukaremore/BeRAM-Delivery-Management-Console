@@ -6,6 +6,10 @@ const cors = require("cors");
 const mongoose = require("mongoose");
 const authRoutes = require("./routes/authRoutes");
 const orderRoutes = require("./routes/orderRoutes");
+const riderRoutes = require("./routes/riderRoutes");
+const { protect, authorize } = require("./middleware/authMiddleware");
+const Store = require("./models/Store");
+const Rider = require("./models/Rider");
 const startAutoCancelJob = require("./jobs/autoCancelOrders");
 const startRiderSimulation = require("./jobs/riderSimulation");
 
@@ -19,7 +23,20 @@ app.use(express.json());
 // API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/orders", orderRoutes);
+app.get("/api/notifications", protect, require("./controllers/notificationController").getNotifications);
+app.use("/api/demo", require("./routes/demoRoutes"));
+// Admin-only lookup lists used by the dashboard
+const adminOnly = [protect, authorize("admin")];
+app.get("/api/analytics", adminOnly, require("./controllers/analyticsController").getAnalytics);
+app.get("/api/stores", adminOnly, async (req, res) => {
+  res.json({ stores: await Store.find({ isActive: true }).sort("name") });
+});
+app.get("/api/riders", adminOnly, async (req, res) => {
+  res.json({ riders: await Rider.find().populate("user", "name email") });
+});
 
+// "/api/riders" is kept as an alias so older requests still work
+app.use(["/api/rider", "/api/riders"], riderRoutes);
 
 // Backend health check
 app.get("/", (req, res) => {

@@ -11,33 +11,7 @@ const User = require("../models/User");
 const Store = require("../models/Store");
 const Rider = require("../models/Rider");
 
-const stores = [
-  {
-    name: "BeRAM Central Store",
-    address: "Sitabuldi, Nagpur",
-    location: { lat: 21.1458, lng: 79.0882 },
-  },
-  {
-    name: "BeRAM Dharampeth Store",
-    address: "Dharampeth, Nagpur",
-    location: { lat: 21.1431, lng: 79.0585 },
-  },
-  {
-    name: "BeRAM Manish Nagar Store",
-    address: "Manish Nagar, Nagpur",
-    location: { lat: 21.0918, lng: 79.0615 },
-  },
-  {
-    name: "BeRAM Sadar Store",
-    address: "Sadar, Nagpur",
-    location: { lat: 21.1637, lng: 79.0805 },
-  },
-  {
-    name: "BeRAM Pratap Nagar Store",
-    address: "Pratap Nagar, Nagpur",
-    location: { lat: 21.1135, lng: 79.0625 },
-  },
-];
+const { DEMO_STORES: stores, riderSpec } = require("../services/demoDataService");
 
 const seedData = async () => {
   try {
@@ -48,7 +22,7 @@ const seedData = async () => {
     for (const storeData of stores) {
       await Store.findOneAndUpdate(
         { name: storeData.name },
-        { $set: storeData },
+        { $set: { ...storeData, isDemo: true } },
         { upsert: true, new: true }
       );
     }
@@ -57,7 +31,8 @@ const seedData = async () => {
 
     // Create 10 rider users and their rider profiles
     for (let i = 1; i <= 10; i++) {
-      const email = `rider${i}@beram.com`;
+      const spec = riderSpec(i);
+      const email = spec.email;
 
       let user = await User.findOne({ email });
 
@@ -73,12 +48,10 @@ const seedData = async () => {
       await Rider.findOneAndUpdate(
         { user: user._id },
         {
-          $set: {
-            phone: `900000000${i}`,
-            currentLocation: {
-              lat: 21.1458 + i * 0.002,
-              lng: 79.0882 + i * 0.002,
-            },
+          $set: { isDemo: true },
+          $setOnInsert: {
+            phone: spec.phone,
+            currentLocation: spec.location,
             isAvailable: true,
             activeOrdersCount: 0,
           },
@@ -87,6 +60,16 @@ const seedData = async () => {
       );
 
       console.log(`${email} ready!`);
+    }
+
+    // Give the README demo login (rider@beram.com) a Rider record
+    const demo = await User.findOne({ email: "rider@beram.com" });
+    if (demo) {
+      await Rider.updateOne(
+        { user: demo._id },
+        { $set: { isDemo: true }, $setOnInsert: { phone: "9000000000", currentLocation: { lat: 21.146, lng: 79.088 } } },
+        { upsert: true }
+      );
     }
 
     console.log("Store and rider seeding completed!");

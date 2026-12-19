@@ -1,3 +1,4 @@
+const { notifyAssigned, notifyAvailability } = require("./notificationService");
 
 const Order = require("../models/Order");
 const Rider = require("../models/Rider");
@@ -113,7 +114,10 @@ const assignNearestRider = async (orderId) => {
       await Rider.findByIdAndUpdate(rider._id, {
         $set: { isAvailable: false },
       });
+      notifyAvailability(rider._id, false);
     }
+
+    notifyAssigned(updatedOrder._id, reservedRider._id);
 
     return {
       order: updatedOrder,

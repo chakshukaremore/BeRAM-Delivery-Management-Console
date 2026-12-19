@@ -1,10 +1,12 @@
+const { notifyDelivered, notifyAvailability } = require("../services/notificationService");
+const { isResetting } = require("../services/demoDataService");
 
 const Order = require("../models/Order");
 const Rider = require("../models/Rider");
-const { calculateDistance } = require("../services/assignmentService");
+const { calculateDistance, assignNearestRider } = require("../services/assignmentService");
 
 // Move a rider gradually towards a target location
-const moveTowards = (current, target, maxStepKm = 0.02) => {
+const moveTowards = (current, target, maxStepKm = Number(process.env.SIM_STEP_KM) || 0.02) => {
   const distance = calculateDistance(
     current.lat,
     current.lng,
@@ -35,14 +37,30 @@ const startRiderSimulation = () => {
 
   setInterval(async () => {
     if (isRunning) return;
+    if (isResetting()) return; // a demo reset is running
     isRunning = true;
 
     try {
+      // Retry accepted orders that had no free rider earlier
+      const waiting = await Order.find({ status: "accepted", rider: null }).sort("acceptedAt");
+      for (const order of waiting) {
+        if (!(await assignNearestRider(order._id))) break;
+      }
+
       const activeOrders = await Order.find({
         status: { $in: ["rider_assigned", "picked_up"] },
-      }).populate("store");
+      })
+        .sort({ status: 1, acceptedAt: 1 }) // "picked_up" sorts first
+        .populate("store");
 
+      // A rider drives to one target at a time, otherwise two orders pull them apart
+      const current = new Map();
       for (const order of activeOrders) {
+        const key = String(order.rider);
+        if (!current.has(key)) current.set(key, order);
+      }
+
+      for (const order of current.values()) {
         const rider = await Rider.findById(order.rider);
 
         if (!rider) continue;
@@ -54,9 +72,15 @@ const startRiderSimulation = () => {
 
         const movement = moveTowards(rider.currentLocation, target);
 
-        await Rider.findByIdAndUpdate(rider._id, {
-          $set: { currentLocation: movement.location },
-        });
+        const moved =
+          movement.location.lat !== rider.currentLocation.lat ||
+          movement.location.lng !== rider.currentLocation.lng;
+
+        if (moved) {
+          await Rider.findByIdAndUpdate(rider._id, {
+            $set: { currentLocation: movement.location, locationUpdatedAt: new Date() },
+          });
+        }
 
         if (movement.reached && order.status === "rider_assigned") {
           await Order.findOneAndUpdate(
@@ -92,7 +116,11 @@ const startRiderSimulation = () => {
               await Rider.findByIdAndUpdate(rider._id, {
                 $set: { isAvailable: true },
               });
+              // `rider` was loaded before this step, so this is a real busy -> available change
+              if (!rider.isAvailable) notifyAvailability(rider._id, true);
             }
+
+            notifyDelivered(order._id, rider._id);
 
             console.log(`Order ${order._id} delivered!`);
           }

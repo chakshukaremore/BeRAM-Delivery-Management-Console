@@ -26,6 +26,18 @@ const riderSchema = new mongoose.Schema(
       },
     },
 
+    // True only for seeded demo records; the reset feature touches nothing else
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+
+    locationUpdatedAt: {
+      type: Date,
+      default: null,
+    },
+
     isAvailable: {
       type: Boolean,
       default: true,
